@@ -32,8 +32,10 @@ def chat():
         return jsonify({"error": "Invalid JSON request"}), 400
 
     messages = data.get("messages")
+    
+    # Retrieve the model from the frontend payload, default to gpt-oss-120b
+    model = data.get("model", "openai/gpt-oss-120b")
 
-    # Validate message structure
     if (
         not isinstance(messages, list)
         or not messages
@@ -48,17 +50,31 @@ def chat():
     ):
         return jsonify({"error": "Invalid messages"}), 400
 
+
+
     try:
-        # Send messages to Groq
-        completion = client.chat.completions.create(
-            model="openai/gpt-oss-120b",
-            messages=messages,
-            temperature=1,
-            max_completion_tokens=2048,
-            top_p=1,
-            reasoning_effort="medium",
-            stream=False
-        )
+        # Determine parameters based on model type
+        if model == "openai/gpt-oss-120b":
+            # Reasoning model parameters
+            completion = client.chat.completions.create(
+                model=model,
+                messages=messages,
+                temperature=1,
+                max_completion_tokens=2048,
+                top_p=1,
+                reasoning_effort="medium",
+                stream=False
+            )
+        else:
+            # Standard model parameters (for Qwen and others)
+            completion = client.chat.completions.create(
+                model=model,
+                messages=messages,
+                temperature=0.7, # Standard models can use lower temperatures
+                max_tokens=2048, # Standard models use max_tokens
+                top_p=1,
+                stream=False
+            )
 
         # Extract AI response
         ai_response = completion.choices[0].message.content

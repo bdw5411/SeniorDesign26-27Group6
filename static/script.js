@@ -235,13 +235,17 @@
 
  async function fetchBotReply(messages) {
 
-   const response = await fetch("/chat", {
-     method: "POST",
-     headers: {
-       "Content-Type": "application/json"
-     },
-     body: JSON.stringify({ messages })
-   });
+  const modelSelect = document.getElementById("modelSelect");
+  const selectedModel = modelSelect ? modelSelect.value : "openai/gpt-oss-120b";
+
+  const response = await fetch("/chat", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    // Include the model in the payload sent to Python
+    body: JSON.stringify({ messages: messages, model: selectedModel })
+  });
 
    // Check for server errors
    if (!response.ok) {
