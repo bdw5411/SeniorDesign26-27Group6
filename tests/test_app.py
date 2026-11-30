@@ -33,8 +33,8 @@ class TestAPIValidation:
 
 class TestModelIntegration:
     @patch("SeniorDesignMain.client.chat.completions.create")
-    def test_chat_successful_response(self, mock_create, client):
-        """Test a successful chat completion by mocking the Groq API."""
+    def test_chat_successful_response_gpt_model(self, mock_create, client):
+        """Test a successful chat completion by mocking the Groq API for GPT-OSS 120B."""
         # Set up the mock to return a fake Groq response
         mock_response = MagicMock()
         mock_response.choices = [MagicMock()]
