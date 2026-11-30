@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 
-test.describe('Chatbot System Tests', () => {
+test.describe('UI Initialization Suite', () => {
 
   test.beforeEach(async ({ page }) => {
     // Navigate to the local Flask server before each test
@@ -25,6 +25,14 @@ test.describe('Chatbot System Tests', () => {
     
     // Verify the new chat is active
     await expect(page.locator('.chat-item.active')).toHaveText(`Chat ${newChats}`);
+  });
+});
+
+test.describe('Chat Interaction Suite', () => {
+
+  test.beforeEach(async ({ page }) => {
+    // Navigate to the local Flask server before each test
+    await page.goto('http://127.0.0.1:5000');
   });
 
   test('should send a message and display the response', async ({ page }) => {
