@@ -143,21 +143,48 @@
       <!-- ===================================== -->
       <form id="chatForm" class="chat-form">
 
-        <input
-          type="text"
-          id="userInput"
-          placeholder="Type your message..."
-          autocomplete="off"
-          required
-          aria-label="Chat message"
-        />
+        <!-- Image Preview Container -->
+        <div id="imagePreviewContainer" class="image-preview-container" hidden>
+          <img id="imagePreview" src="" alt="Selected image preview" />
+          <button type="button" id="removeImageButton" class="remove-image-button" title="Remove image">&times;</button>
+        </div>
 
-        <button
-          type="submit"
-          id="sendButton"
-        >
-          Send
-        </button>
+        <div class="chat-input-wrapper">
+          <!-- Image Upload File Input -->
+          <input
+            type="file"
+            id="imageUpload"
+            accept="image/png, image/jpeg, image/webp"
+            hidden
+          />
+
+          <!-- Image Attachment Button -->
+          <button
+            type="button"
+            id="attachImageButton"
+            class="attach-image-button"
+            title="Attach image"
+            aria-label="Attach image"
+          >
+            📷
+          </button>
+
+          <input
+            type="text"
+            id="userInput"
+            placeholder="Type your message..."
+            autocomplete="off"
+            required
+            aria-label="Chat message"
+          />
+
+          <button
+            type="submit"
+            id="sendButton"
+          >
+            Send
+          </button>
+        </div>
 
       </form>
 
@@ -285,6 +312,7 @@
       <select id="exportFormatSelect">
         <option value="txt">TXT (.txt)</option>
         <option value="pdf">PDF (.pdf)</option>
+        <option value="docx">DOCX (.docx)</option>
         <option value="md">Markdown (.md)</option>
         <option value="json">JSON (.json)</option>
         <option value="html">HTML (.html)</option>
@@ -313,6 +341,63 @@
     </div>
 
   </form>
+
+</dialog>
+
+<!-- ===================================== -->
+<!-- MODEL ERROR / SWITCH MODAL -->
+<!-- ===================================== -->
+<dialog id="modelErrorModal" class="agent-modal">
+
+  <div class="modal-header">
+    <h2 style="color: #dc2626;">AI Model Unavailable</h2>
+
+    <button
+      type="button"
+      id="closeModelErrorModal"
+      class="close-modal-button"
+      aria-label="Close dialog"
+    >
+      &times;
+    </button>
+  </div>
+
+  <div class="model-error-content">
+    <p id="modelErrorMessage" class="model-error-message">
+      The selected model is currently unavailable or failed to respond.
+    </p>
+
+    <div class="agent-form-group" style="margin-top: 15px;">
+      <label for="altModelSelect">Select an alternative supported AI model:</label>
+      <select id="altModelSelect">
+        <option value="openai/gpt-oss-120b">GPT-OSS 120B</option>
+        <option value="qwen/qwen3.8-27b">Qwen 3.8 27B</option>
+        <option value="model-3">Model 3</option>
+      </select>
+    </div>
+
+    <p class="model-error-note" style="font-size: 0.85rem; color: #6b7280; margin-top: 8px;">
+      Note: The system will not switch models automatically without your approval.
+    </p>
+
+    <div class="modal-actions">
+      <button
+        type="button"
+        id="cancelModelErrorButton"
+        class="cancel-agent-button"
+      >
+        Cancel
+      </button>
+
+      <button
+        type="button"
+        id="confirmModelSwitchButton"
+        class="save-agent-button"
+      >
+        Approve & Switch Model
+      </button>
+    </div>
+  </div>
 
 </dialog>
 

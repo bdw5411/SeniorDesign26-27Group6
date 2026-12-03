@@ -85,6 +85,27 @@ def delete_agent(agent_id):
         return jsonify({"error": "Agent not found"}), 404
     return jsonify({"message": "Agent deleted successfully"})
 
+def is_valid_content(content):
+    if isinstance(content, str):
+        return True
+    if isinstance(content, list):
+        return all(
+            isinstance(item, dict) and item.get("type") in ("text", "image_url")
+            for item in content
+        )
+    return False
+
+def get_text_from_content(content):
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        text_parts = []
+        for part in content:
+            if isinstance(part, dict) and part.get("type") == "text":
+                text_parts.append(part.get("text", ""))
+        return "\n".join(text_parts)
+    return ""
+
 # Chat endpoint
 @app.route("/chat", methods=["POST"])
 def chat():
@@ -102,7 +123,7 @@ def chat():
         or any(
             not isinstance(message, dict)
             or message.get("role") not in ("system", "user", "assistant")
-            or not isinstance(message.get("content"), str)
+            or not is_valid_content(message.get("content"))
             for message in messages
         )
         or messages[-1]["role"] != "user"
@@ -133,7 +154,11 @@ def chat():
         ai_response = completion.choices[0].message.content
 
         if not ai_response:
-            return jsonify({"error": "Empty AI response"}), 502
+            return jsonify({
+                "error": f"The selected AI model '{model}' failed to respond.",
+                "failed_model": model,
+                "model_unavailable": True
+            }), 502
 
         return jsonify({
             "reply": ai_response
@@ -142,7 +167,9 @@ def chat():
     except Exception:
         app.logger.exception("Groq request failed")
         return jsonify({
-            "error": "Unable to generate a response"
+            "error": f"The selected AI model '{model}' is currently unavailable or failed to respond.",
+            "failed_model": model,
+            "model_unavailable": True
         }), 502
 
 
@@ -155,7 +182,7 @@ def generate_txt_export(title, agent_name, messages):
             continue
         display_role = "User" if role == "user" else "Assistant"
         lines.append(f"{display_role}:")
-        lines.append(msg.get("content", ""))
+        lines.append(get_text_from_content(msg.get("content")))
         lines.append("-" * 20)
     return io.BytesIO("\n".join(lines).encode("utf-8"))
 
@@ -167,7 +194,7 @@ def generate_md_export(title, agent_name, messages):
             continue
         display_role = "User" if role == "user" else "Assistant"
         lines.append(f"### {display_role}")
-        lines.append(msg.get("content", ""))
+        lines.append(get_text_from_content(msg.get("content")))
         lines.append("")
     return io.BytesIO("\n".join(lines).encode("utf-8"))
 
@@ -205,7 +232,7 @@ def generate_html_export(title, agent_name, messages):
         css_class = "user" if role == "user" else "assistant"
         html_lines.append(
             f"<div class='message {css_class}'><div class='role'>{display_role}</div>"
-            f"<div class='content'>{html.escape(msg.get('content', ''))}</div></div>"
+            f"<div class='content'>{html.escape(get_text_from_content(msg.get('content')))}</div></div>"
         )
     html_lines.append("</div></body></html>")
     return io.BytesIO("\n".join(html_lines).encode("utf-8"))
@@ -265,7 +292,7 @@ def generate_pdf_export(title, agent_name, messages):
             display_role = "User" if role == "user" else "Assistant"
             header_style = user_style if role == "user" else bot_style
             elements.append(Paragraph(html.escape(display_role), header_style))
-            content = msg.get("content", "").replace("\n", "<br/>")
+            content = get_text_from_content(msg.get("content")).replace("\n", "<br/>")
             elements.append(Paragraph(html.escape(content).replace("&lt;br/&gt;", "<br/>"), body_style))
             elements.append(Spacer(1, 6))
 
@@ -289,7 +316,7 @@ def generate_simple_pdf_bytes(title, agent_name, messages):
             break
         content_lines.append(f"BT /F1 12 Tf 50 {y} Td ({role}:) Tj ET")
         y -= 15
-        for line in msg.get("content", "").splitlines():
+        for line in get_text_from_content(msg.get("content")).splitlines():
             if y < 50:
                 break
             content_lines.append(f"BT /F1 10 Tf 60 {y} Td ({escape_pdf_str(line[:85])}) Tj ET")

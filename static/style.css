@@ -268,7 +268,7 @@ body {
 
 
 /* =========================================
-   CHAT MESSAGE BUBBLES
+   CHAT MESSAGE BUBBLES & IMAGES
 ========================================= */
 
 .message {
@@ -295,21 +295,99 @@ body {
   border-radius: 12px 12px 12px 0;
 }
 
+.message img.chat-image {
+  max-width: 100%;
+  max-height: 250px;
+  border-radius: 8px;
+  margin-top: 8px;
+  display: block;
+  object-fit: contain;
+}
+
 
 /* =========================================
-   CHAT INPUT FORM
+   CHAT INPUT FORM & IMAGE ATTACHMENT
 ========================================= */
 
 .chat-form {
   display: flex;
-  align-items: stretch;
+  flex-direction: column;
   padding: 15px 20px;
   gap: 10px;
   background: #ffffff;
   border-top: 1px solid #d9e0e8;
 }
 
-.chat-form input {
+.chat-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.attach-image-button {
+  background: transparent;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 1.1rem;
+  padding: 8px 12px;
+  cursor: pointer;
+  color: #041E42;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+}
+
+.attach-image-button:hover {
+  background: #e5eaf1;
+}
+
+[hidden],
+.image-preview-container[hidden] {
+  display: none !important;
+}
+
+.image-preview-container {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 6px;
+  background: #f4f7fb;
+  border: 1px solid #d9e0e8;
+  border-radius: 8px;
+}
+
+.image-preview-container img {
+  max-height: 80px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.remove-image-button {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  background: #dc2626;
+  color: #ffffff;
+  border: none;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.remove-image-button:hover {
+  background: #b91c1c;
+}
+
+.chat-form input[type="text"] {
   flex: 1;
   min-width: 0;
   padding: 12px 15px;
@@ -319,12 +397,12 @@ body {
   outline: none;
 }
 
-.chat-form input:focus {
+.chat-form input[type="text"]:focus {
   border-color: #041E42;
 }
 
-.chat-form button {
-  padding: 0 24px;
+.chat-form button[type="submit"] {
+  padding: 12px 24px;
   font-size: 0.95rem;
   font-weight: 600;
   color: #ffffff;
@@ -334,11 +412,11 @@ body {
   cursor: pointer;
 }
 
-.chat-form button:hover {
+.chat-form button[type="submit"]:hover {
   background: #0a3268;
 }
 
-.chat-form button:disabled {
+.chat-form button[type="submit"]:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -612,7 +690,7 @@ body {
 .agent-form-group input,
 .agent-form-group textarea,
 .agent-form-group select {
-  width: 100px;
+  width: 100%;
   padding: 10px 12px;
 
   font-family: inherit;
@@ -743,5 +821,5 @@ body {
 }
 .delete-agent-button:hover{
   background: #FEE2E2;
-  color: #DC2626
+  color: #DC2626;
 }

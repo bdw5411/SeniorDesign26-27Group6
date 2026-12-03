@@ -23,6 +23,12 @@
  let exportingAgentId = null;
  let exportingChatId = null;
 
+ // Track pending chat for model switch retry
+ let pendingRetryContext = null;
+
+ // Track currently attached image
+ let currentImageBase64 = null;
+
  // =========================================
  // HTML ELEMENTS
  // =========================================
@@ -34,6 +40,13 @@
  const modelSelect = document.getElementById("modelSelect");
 
  const agentList = document.getElementById("agentList");
+
+ // Image Upload Elements
+ const imageUpload = document.getElementById("imageUpload");
+ const attachImageButton = document.getElementById("attachImageButton");
+ const imagePreviewContainer = document.getElementById("imagePreviewContainer");
+ const imagePreview = document.getElementById("imagePreview");
+ const removeImageButton = document.getElementById("removeImageButton");
 
  // Agent creation elements
  const createAgentButton = document.getElementById("createAgentButton");
@@ -55,6 +68,37 @@
  const cancelExportButton = document.getElementById("cancelExportButton");
  const confirmExportButton = document.getElementById("confirmExportButton");
  const exportModalTitle = document.getElementById("exportModalTitle");
+
+
+ // =========================================
+ // IMAGE ATTACHMENT HANDLERS
+ // =========================================
+
+ attachImageButton?.addEventListener("click", () => {
+   imageUpload.click();
+ });
+
+ imageUpload?.addEventListener("change", (e) => {
+   const file = e.target.files[0];
+   if (!file) return;
+
+   const reader = new FileReader();
+   reader.onload = (evt) => {
+     currentImageBase64 = evt.target.result;
+     if (imagePreview) imagePreview.src = currentImageBase64;
+     if (imagePreviewContainer) imagePreviewContainer.hidden = false;
+   };
+   reader.readAsDataURL(file);
+ });
+
+ removeImageButton?.addEventListener("click", clearImageAttachment);
+
+ function clearImageAttachment() {
+   currentImageBase64 = null;
+   if (imageUpload) imageUpload.value = "";
+   if (imagePreviewContainer) imagePreviewContainer.hidden = true;
+   if (imagePreview) imagePreview.src = "";
+ }
 
 
  // =========================================
@@ -80,13 +124,29 @@
  // CREATE MESSAGE ELEMENT
  // =========================================
 
- function createMessageElement(text, role) {
+ function createMessageElement(content, role) {
    const div = document.createElement("div");
 
    div.className = `message ${role}`;
 
-   // Display text safely without interpreting HTML
-   div.textContent = text;
+   if (typeof content === "string") {
+     div.textContent = content;
+   } else if (Array.isArray(content)) {
+     content.forEach(part => {
+       if (part.type === "text" && part.text) {
+         const p = document.createElement("div");
+         p.textContent = part.text;
+         div.appendChild(p);
+       } else if (part.type === "image_url" && part.image_url?.url) {
+         const img = document.createElement("img");
+         img.src = part.image_url.url;
+         img.alt = "Uploaded image attachment";
+         img.className = "chat-image";
+         div.appendChild(img);
+       }
+     });
+   }
+
    div.style.whiteSpace = "pre-wrap";
 
    return div;
@@ -107,6 +167,7 @@
    if (!chat){
     userInput.disabled = true;
     sendButton.disabled = true;
+    if (attachImageButton) attachImageButton.disabled = true;
     return;
    } 
     
@@ -144,6 +205,7 @@
    // Disable input while this chat is loading
    userInput.disabled = chat.isLoading;
    sendButton.disabled = chat.isLoading;
+   if (attachImageButton) attachImageButton.disabled = chat.isLoading;
  }
 
 
@@ -210,7 +272,7 @@
 
     agentHeader.appendChild(editAgentButton);
     agentHeader.appendChild(addChatButton);
-    // create delete agent button
+
     // Create delete agent button
     const deleteAgentButton = document.createElement("button");
 
@@ -317,6 +379,8 @@
    activeChatId = chatId;
    modelSelect.value = agent.model;
    document.querySelector(".chat-header h1").textContent = agent.name;
+   
+   clearImageAttachment();
    renderChatList();
    renderChat();  
  }
@@ -347,8 +411,6 @@
 
    // Add conversation to the agent
    agent.chats.push(newChat);
-   console.log("New chat created: ", newChat);
-   console.log("Agent chats: ", agent.chats);
 
    // Automatically switch to the new chat
    selectChat(agent.id, newChat.id);
@@ -766,17 +828,96 @@ async function loadAgents() {
     body: JSON.stringify({ messages: messages, model: model })
   });
 
-   // Check for server errors
-   if (!response.ok) {
-     throw new Error(
-       `Server error: ${response.status}`
-     );
-   }
+   const data = await response.json().catch(() => ({}));
 
-   const data = await response.json();
+   // Check for server or model errors
+   if (!response.ok) {
+     const err = new Error(data.error || `Server error: ${response.status}`);
+     err.model_unavailable = !!data.model_unavailable;
+     err.failed_model = data.failed_model || model;
+     throw err;
+   }
 
    return data.reply;
  }
+
+
+ // =========================================
+ // MODEL ERROR / SWITCH MODAL HANDLERS
+ // =========================================
+
+ const modelErrorModal = document.getElementById("modelErrorModal");
+ const closeModelErrorModal = document.getElementById("closeModelErrorModal");
+ const cancelModelErrorButton = document.getElementById("cancelModelErrorButton");
+ const confirmModelSwitchButton = document.getElementById("confirmModelSwitchButton");
+ const altModelSelect = document.getElementById("altModelSelect");
+ const modelErrorMessage = document.getElementById("modelErrorMessage");
+
+ function handleModelUnavailable(failedModel, agent, chat) {
+   pendingRetryContext = { agent, chat };
+
+   if (modelErrorMessage) {
+     modelErrorMessage.textContent = `The selected AI model "${failedModel}" is currently unavailable or failed to respond. The system will not automatically switch models without your approval. Please select an alternative model below:`;
+   }
+
+   if (altModelSelect) {
+     Array.from(altModelSelect.options).forEach(opt => {
+       opt.selected = (opt.value !== failedModel);
+     });
+   }
+
+   if (modelErrorModal) {
+     modelErrorModal.showModal();
+   }
+ }
+
+ closeModelErrorModal?.addEventListener("click", () => {
+   modelErrorModal.close();
+   pendingRetryContext = null;
+ });
+
+ cancelModelErrorButton?.addEventListener("click", () => {
+   modelErrorModal.close();
+   pendingRetryContext = null;
+ });
+
+ confirmModelSwitchButton?.addEventListener("click", async () => {
+   if (!pendingRetryContext || !altModelSelect) return;
+
+   const { agent, chat } = pendingRetryContext;
+   const chosenModel = altModelSelect.value;
+
+   // USER APPROVAL EXPLICITLY SWITCHES THE MODEL
+   agent.model = chosenModel;
+   modelSelect.value = chosenModel;
+
+   renderChatList();
+   renderChat();
+
+   modelErrorModal.close();
+   pendingRetryContext = null;
+
+   // Retry sending message with approved alternative model
+   chat.isLoading = true;
+   renderChat();
+
+   try {
+     const reply = await fetchBotReply(chat.messages, agent.model);
+     chat.messages.push({
+       role: "assistant",
+       content: reply
+     });
+   } catch (error) {
+     console.error(error);
+     alert(error.message || "Unable to generate a response with the selected model.");
+   } finally {
+     chat.isLoading = false;
+     if (getActiveChat() === chat) {
+       renderChat();
+       userInput.focus();
+     }
+   }
+ });
 
 
  // =========================================
@@ -791,31 +932,47 @@ async function loadAgents() {
    const agent = getActiveAgent();
    const chat = getActiveChat();
 
-   // Get the user's message
+   // Get the user's message text
    const userMessage = userInput.value.trim();
 
-   if (!agent || !chat || !userMessage || chat.isLoading) {
+   if (!agent || !chat || (!userMessage && !currentImageBase64) || chat.isLoading) {
      return;
+   }
+
+   // Prepare message content (string or multimodal array)
+   let messageContent;
+   if (currentImageBase64) {
+     messageContent = [];
+     if (userMessage) {
+       messageContent.push({ type: "text", text: userMessage });
+     }
+     messageContent.push({
+       type: "image_url",
+       image_url: { url: currentImageBase64 }
+     });
+   } else {
+     messageContent = userMessage;
    }
 
    // Add user message to this chat's history
    chat.messages.push({
      role: "user",
-     content: userMessage
+     content: messageContent
    });
 
    // Mark chat as waiting for a response
    chat.isLoading = true;
 
-   // Clear input
+   // Clear input and attached image
    userInput.value = "";
+   clearImageAttachment();
 
    // Display updated conversation
    renderChat();
 
    try {
 
-     // Send this chat's messages to Groq
+     // Send this chat's messages to Groq backend
      const reply = await fetchBotReply(chat.messages, agent.model);
 
      // Save AI response to this conversation
@@ -828,11 +985,14 @@ async function loadAgents() {
 
      console.error(error);
 
-     // Remove the failed user message from API history
-     chat.messages.pop();
-
-     // Display an error message
-     alert("Error: Unable to contact the chatbot");
+     if (error.model_unavailable) {
+       // Notify user of model unavailability without auto-switching
+       handleModelUnavailable(error.failed_model || agent.model, agent, chat);
+     } else {
+       // Remove the failed user message from API history
+       chat.messages.pop();
+       alert(error.message || "Error: Unable to contact the chatbot");
+     }
 
    } finally {
 
@@ -869,5 +1029,6 @@ modelSelect.addEventListener("change", () => {
 
  renderChatList();
  renderChat();
+ clearImageAttachment();
  createAgentButton.disabled = true;
  loadAgents().finally(() => { createAgentButton.disabled = false; });
