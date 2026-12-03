@@ -27,6 +27,14 @@
 
       <h2>Chat History</h2>
 
+      <button
+        type="button"
+        id="createAgentButton"
+        class="create-agent-button"
+      >
+        + Create Agent
+      </button>  
+
       <!-- Search Chats -->
       <div class="search-container">
         <input
@@ -40,7 +48,7 @@
       <!-- ===================================== -->
       <!-- AGENT CHAT GROUPS -->
       <!-- ===================================== -->
-      <div class="chat-history">
+      <div class="chat-history" id="agentList">
 
         <!-- Default Agent -->
         <div class="agent-group" data-agent-id="1">
@@ -194,7 +202,99 @@
     </main>
 
   </div>
+<!-- ===================================== -->
+<!-- CREATE AGENT MODAL -->
+<!-- ===================================== -->
+<dialog id="createAgentModal" class="agent-modal">
 
+  <div class="modal-header">
+    <h2>Create New Agent</h2>
+
+    <button
+      type="button"
+      id="closeAgentModal"
+      class="close-modal-button"
+      aria-label="Close agent form"
+    >
+      &times;
+    </button>
+  </div>
+
+  <form id="createAgentForm">
+
+    <!-- Agent Name -->
+    <div class="agent-form-group">
+      <label for="agentName">Agent Name</label>
+
+      <input
+        type="text"
+        id="agentName"
+        placeholder="Enter agent name..."
+        required
+      />
+    </div>
+
+    <!-- Agent Description -->
+    <div class="agent-form-group">
+      <label for="agentDescription">Description</label>
+
+      <textarea
+        id="agentDescription"
+        placeholder="Describe the purpose of this agent..."
+        rows="3"
+      ></textarea>
+    </div>
+
+    <!-- Agent System Prompt -->
+    <div class="agent-form-group">
+      <label for="agentSystemPrompt">System Prompt</label>
+
+      <textarea
+        id="agentSystemPrompt"
+        placeholder="Enter instructions for the agent..."
+        rows="5"
+        required
+      ></textarea>
+    </div>
+
+    <!-- Agent Model -->
+    <div class="agent-form-group">
+      <label for="agentModel">AI Model</label>
+
+      <select id="agentModel">
+        <option value="openai/gpt-oss-120b">
+          GPT-OSS 120B
+        </option>
+
+        <option value="qwen/qwen3.8-27b">
+          Qwen 3.8 27B
+        </option>
+      </select>
+    </div>
+
+    <!-- Form Buttons -->
+    <div class="modal-actions">
+
+      <button
+        type="button"
+        id="cancelAgentButton"
+        class="cancel-agent-button"
+      >
+        Cancel
+      </button>
+
+      <button
+        type="submit"
+        class="save-agent-button"
+      >
+        Create Agent
+      </button>
+
+    </div>
+
+  </form>
+
+</dialog>
 
   <!-- ===================================== -->
   <!-- JAVASCRIPT -->

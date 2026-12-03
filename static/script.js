@@ -17,6 +17,9 @@
    {
      id: 1,
      name: "Agent 1",
+     description: "Default AI assistant",
+     system_prompt: systemMessage.content,
+     model: "openai/gpt-oss-120b",
      chats: [
        {
          id: 1,
@@ -35,6 +38,8 @@
  // Unique ID for each new chat
  let nextChatId = 2;
 
+ //Trzck the agent currentlty being edited
+ let editingAgentId = null;
 
  // =========================================
  // HTML ELEMENTS
@@ -44,9 +49,22 @@
  const chatForm = document.getElementById("chatForm");
  const userInput = document.getElementById("userInput");
  const sendButton = document.getElementById("sendButton");
+ const modelSelect = document.getElementById("modelSelect");
 
- const agentChats = document.getElementById("agentChats");
- const addChatButton = document.getElementById("addChatButton");
+ const agentList = document.getElementById("agentList");
+
+ //agent creation elements
+ const createAgentButton = document.getElementById("createAgentButton");
+ const createAgentModal = document.getElementById("createAgentModal");
+ const createAgentForm = document.getElementById("createAgentForm");
+ const closeAgentModal = document.getElementById("closeAgentModal");
+ const cancelAgentButton = document.getElementById("cancelAgentButton");
+
+ const agentName = document.getElementById("agentName");
+ const agentDescription = document.getElementById("agentDescription");
+ const agentSystemPrompt = document.getElementById("agentSystemPrompt");
+ const agentModel = document.getElementById("agentModel");
+
 
 
  // =========================================
@@ -96,7 +114,12 @@
 
    const chat = getActiveChat();
 
-   if (!chat) return;
+   if (!chat){
+    userInput.disabled = true;
+    sendButton.disabled = true;
+    return;
+   } 
+    
 
    // Display conversation messages
    chat.messages.forEach(message => {
@@ -140,60 +163,118 @@
 
  function renderChatList() {
 
-   // Clear the current chat buttons
-   agentChats.innerHTML = "";
+  // Clear existing agent groups
+  agentList.innerHTML = "";
 
-   const agent = getActiveAgent();
+  agents.forEach(agent => {
 
-   if (!agent) return;
+    // Create agent container
+    const agentGroup = document.createElement("div");
+    agentGroup.className = "agent-group";
+    agentGroup.dataset.agentId = agent.id;
 
-   // Create a button for each chat
-   agent.chats.forEach(chat => {
+    // Create agent header
+    const agentHeader = document.createElement("div");
+    agentHeader.className = "agent-header";
 
-     const button = document.createElement("button");
+    // Display agent name
+    const agentTitle = document.createElement("h3");
+    agentTitle.className = "agent-title";
+    agentTitle.textContent = agent.name;
+    agentTitle.title = agent.description || agent.name;
 
-     button.type = "button";
-     button.className = "chat-item";
-     button.textContent = chat.name;
+    // Create new chat button
+    const addChatButton = document.createElement("button");
 
-     // Store chat ID in the button
-     button.dataset.chatId = chat.id;
+    addChatButton.type = "button";
+    addChatButton.className = "add-chat-button";
+    addChatButton.textContent = "+";
+    addChatButton.title = "Create new chat";
 
-     // Highlight selected chat
-     if (chat.id === activeChatId) {
-       button.classList.add("active");
-     }
+    addChatButton.setAttribute(
+      "aria-label",
+      `Create new chat for ${agent.name}`
+    );
 
-     // Switch conversations when clicked
-     button.addEventListener("click", () => {
-       selectChat(chat.id);
-     });
+    addChatButton.addEventListener("click", () => {
+      createNewChat(agent.id);
+    });
 
-     agentChats.appendChild(button);
-   });
- }
+    agentHeader.appendChild(agentTitle);
+
+// Create edit button for custom agents
+if (agent.id !== 1) {
+  const editAgentButton = document.createElement("button");
+
+  editAgentButton.type = "button";
+  editAgentButton.className = "add-chat-button";
+  editAgentButton.textContent = "✎";
+  editAgentButton.title = "Edit agent";
+  editAgentButton.setAttribute(
+    "aria-label",
+    `Edit ${agent.name}`
+  );
+
+  editAgentButton.addEventListener("click", () => {
+    editAgent(agent.id);
+  });
+
+  agentHeader.appendChild(editAgentButton);
+}
+
+agentHeader.appendChild(addChatButton);
+
+    // Create container for agent chats
+    const agentChats = document.createElement("div");
+    agentChats.className = "agent-chats";
+
+    // Display each chat belonging to this agent
+    agent.chats.forEach(chat => {
+
+      const button = document.createElement("button");
+
+      button.type = "button";
+      button.className = "chat-item";
+      button.textContent = chat.name;
+      button.dataset.chatId = chat.id;
+
+      // Highlight selected agent and chat
+      if (
+        agent.id === activeAgentId &&
+        chat.id === activeChatId
+      ) {
+        button.classList.add("active");
+      }
+
+      button.addEventListener("click", () => {
+        selectChat(agent.id, chat.id);
+      });
+
+      agentChats.appendChild(button);
+    });
+
+    agentGroup.appendChild(agentHeader);
+    agentGroup.appendChild(agentChats);
+
+    agentList.appendChild(agentGroup);
+  });
+}
 
 
  // =========================================
  // SELECT AN EXISTING CHAT
  // =========================================
 
- function selectChat(chatId) {
-
-   const agent = getActiveAgent();
-
-   const selectedChat = agent?.chats.find(
-     chat => chat.id === chatId
-   );
-
+ function selectChat(agentID, chatId) {
+   const agent = agent.find(agent => agent.id === agentId);
+   const selectedChat = agent?.chats.find(chat => chat.id === chatId);
    if (!selectedChat) return;
-
-   // Change active conversation
+   activeAgentId = agentId;
    activeChatId = chatId;
-
-   // Update sidebar and displayed messages
+   modelSelect.value = agent.model;
+   document.querySelector(".chat-header h1").textContent = agent.name;
    renderChatList();
-   renderChat();
+   renderChat();  
  }
 
 
@@ -201,9 +282,9 @@
  // CREATE A NEW CHAT
  // =========================================
 
- function createNewChat() {
+ function createNewChat(agentId = activeAgentId) {
 
-   const agent = getActiveAgent();
+   const agent = agents.find(agent => agent.id === agentId);
 
    if (!agent) return;
 
@@ -211,7 +292,12 @@
    const newChat = {
      id: nextChatId++,
      name: `Chat ${agent.chats.length + 1}`,
-     messages: [{ ...systemMessage }],
+     messages: [
+      {
+         role: "system",
+         content: agent.system_prompt
+      }
+    ],
      isLoading: false
    };
 
@@ -219,24 +305,238 @@
    agent.chats.push(newChat);
 
    // Automatically switch to the new chat
-   activeChatId = newChat.id;
+   activeChatId = (agent.id, newChat.id);
 
    // Update the interface
-   renderChatList();
-   renderChat();
-
    userInput.focus();
  }
+  // =========================================
+// EDIT AN EXISTING AGENT
+// =========================================
+function editAgent(agentId){
+  const agent = agents.find(agent => agent.id === agentId);
+  if(!agent) return;
+  editingAgentId = agentId;
 
+  //populate form with exisining configuration
+  agentName.value = agent.name;
+  agentDescription.value = agent.description;
+  agentSystemPrompt.value = agent.system_prompt;
+  agentModel.value = agent.model;
+
+  //update modal title
+  createAgentModal.querySelector("h2").textContent = "Edit Agent";
+  createAgentForm.querySelector('button[type="submit"]').textContent = "Save Changes";
+  createAgentModal.showModal();
+}
+
+
+ // =========================================
+// CREATE AGENT MODAL
+// =========================================
+
+// Open agent creation form
+createAgentButton.addEventListener("click", () => {
+  editingAgentId = null;
+  createAgentForm.reset();
+  createAgentModal.querySelector("h2").textContent = "Create New Agent";
+  createAgentForm.querySelector('button[type="submit"]').textContent = "Create Agent";
+  createAgentModal.showModal();
+});
+
+// Close agent creation form
+closeAgentModal.addEventListener("click", () => {
+  createAgentModal.close();
+});
+
+// Cancel agent creation
+cancelAgentButton.addEventListener("click", () => {
+  createAgentModal.close();
+});
+
+
+// =========================================
+// CREATE A NEW AGENT
+// =========================================
+
+createAgentForm.addEventListener("submit", async (event) => {
+
+  event.preventDefault();
+
+  // Collect agent configuration
+  const agentData = {
+    name: agentName.value.trim(),
+    description: agentDescription.value.trim(),
+    system_prompt: agentSystemPrompt.value.trim(),
+    model: agentModel.value
+  };
+
+  // Validate required fields
+  if (!agentData.name || !agentData.system_prompt) {
+    alert("Agent name and system prompt are required.");
+    return;
+  }
+
+  const saveButton = createAgentForm.querySelector(
+    'button[type="submit"]'
+  );
+
+  saveButton.disabled = true;
+
+  try {
+
+    // Send agent configuration to Flask
+    //determine whether to create or update an agent
+    const isEditing = editingAgentId !== null;
+    const targetAgentId = editingAgentId;
+    const endpoint = isEditing ? `/agents/${targetAgentId}`: "/agents";
+    const method = isEditing ? "PUT" : "POST";
+    const response = await fetch(endpoint, {
+      method: method,
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(agentData)
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || "Unable to create agent."
+      );
+    }
+
+    if (isEditing) {
+
+  // Find existing agent
+  const agent = agents.find(
+    agent => agent.id === targetAgentId
+  );
+
+  if (agent) {
+
+    // Update agent configuration
+    agent.name = data.name;
+    agent.description = data.description;
+    agent.system_prompt = data.system_prompt;
+    agent.model = data.model;
+
+    // Update system prompt in existing conversations
+    agent.chats.forEach(chat => {
+
+      chat.messages = chat.messages.filter(
+        message => message.role !== "system"
+      );
+
+      chat.messages.unshift({
+        role: "system",
+        content: agent.system_prompt
+      });
+    });
+
+    // Update header if editing the active agent
+    if (agent.id === activeAgentId) {
+
+      modelSelect.value = agent.model;
+
+      document.querySelector(
+        ".chat-header h1"
+      ).textContent = agent.name;
+    }
+
+    renderChatList();
+    renderChat();
+  }
+
+} else {
+
+  // Create a new agent
+  const newAgent = {
+    ...data,
+    chats: []
+  };
+
+  agents.push(newAgent);
+
+  createNewChat(newAgent.id);
+}
+
+// Close and reset form
+createAgentModal.close();
+createAgentForm.reset();
+
+editingAgentId = null;
+
+  } catch (error) {
+
+    console.error(error);
+    alert(error.message);
+
+  } finally {
+
+    saveButton.disabled = false;
+  }
+});
+
+
+// =========================================
+// LOAD EXISTING AGENTS FROM BACKEND
+// =========================================
+
+async function loadAgents() {
+
+  try {
+
+    const response = await fetch("/agents");
+
+    if (!response.ok) {
+      throw new Error("Unable to retrieve agents.");
+    }
+
+    const savedAgents = await response.json();
+
+    savedAgents.forEach(agent => {
+
+      // Prevent duplicate agents
+      if (agents.some(existing => existing.id === agent.id)) {
+        return;
+      }
+
+      agents.push({
+        ...agent,
+        chats: [
+          {
+            id: nextChatId++,
+            name: "Chat 1",
+            messages: [
+              {
+                role: "system",
+                content: agent.system_prompt
+              }
+            ],
+            isLoading: false
+          }
+        ]
+      });
+    });
+
+    renderChatList();
+
+  } catch (error) {
+
+    console.error(error);
+    alert("Unable to load existing agents.");
+  }
+}
 
  // =========================================
  // SEND MESSAGES TO PYTHON BACKEND
  // =========================================
 
- async function fetchBotReply(messages) {
+ async function fetchBotReply(messages, model) {
 
-  const modelSelect = document.getElementById("modelSelect");
-  const selectedModel = modelSelect ? modelSelect.value : "openai/gpt-oss-120b";
+  
 
   const response = await fetch("/chat", {
     method: "POST",
@@ -244,7 +544,7 @@
       "Content-Type": "application/json"
     },
     // Include the model in the payload sent to Python
-    body: JSON.stringify({ messages: messages, model: selectedModel })
+    body: JSON.stringify({ messages: messages, model: model })
   });
 
    // Check for server errors
@@ -269,12 +569,13 @@
    event.preventDefault();
 
    // Get the currently selected chat
+   const agent = getActiveAgent();
    const chat = getActiveChat();
 
    // Get the user's message
    const userMessage = userInput.value.trim();
 
-   if (!chat || !userMessage || chat.isLoading) {
+   if (!agent || !chat || !userMessage || chat.isLoading) {
      return;
    }
 
@@ -296,7 +597,7 @@
    try {
 
      // Send this chat's messages to Groq
-     const reply = await fetchBotReply(chat.messages);
+     const reply = await fetchBotReply(chat.messages, agent.model);
 
      // Save AI response to this conversation
      chat.messages.push({
@@ -312,10 +613,7 @@
      chat.messages.pop();
 
      // Display an error message
-     chat.messages.push({
-       role: "assistant",
-       content: "Error: Unable to contact the chatbot."
-     });
+     alert("Error: Unable to contact the chatbot")
 
    } finally {
 
@@ -333,14 +631,17 @@
 
 
  // =========================================
- // BUTTON EVENT LISTENERS
- // =========================================
+// MODEL SELECTION
+// =========================================
 
- // Create new chat when + button is clicked
- addChatButton.addEventListener(
-   "click",
-   createNewChat
- );
+modelSelect.addEventListener("change", () => {
+
+  const agent = getActiveAgent();
+
+  if (!agent) return;
+
+  agent.model = modelSelect.value;
+});
 
 
  // =========================================
@@ -349,3 +650,4 @@
 
  renderChatList();
  renderChat();
+ loadAgents();
