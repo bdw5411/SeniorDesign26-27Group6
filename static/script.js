@@ -210,6 +210,26 @@
 
     agentHeader.appendChild(editAgentButton);
     agentHeader.appendChild(addChatButton);
+    // create delete agent button
+    // Create delete agent button
+    const deleteAgentButton = document.createElement("button");
+
+    deleteAgentButton.type = "button";
+    deleteAgentButton.className = "delete-agent-button";
+    deleteAgentButton.textContent = "×";
+    deleteAgentButton.title = "Delete agent";
+
+    deleteAgentButton.setAttribute(
+      "aria-label",
+      `Delete ${agent.name}`
+    );
+
+    deleteAgentButton.addEventListener("click", () => {
+      deleteAgent(agent.id);
+    });
+
+    agentHeader.appendChild(deleteAgentButton);    
+
 
     // Create container for agent chats
     const agentChats = document.createElement("div");
@@ -363,7 +383,47 @@ function deleteChat(agentId, chatId){
     renderChatList();
   }
 }
+// =========================================
+// DELETE AN EXISTING AGENT
+// =========================================
 
+async function deleteAgent(agentId){
+  const agentIndex = agents.findIndex(agent => agent.id === agentId);
+  if (agentIndex === -1) return;
+  const agent = agents[agentIndex];
+  const confirmed = confirm(`Are you sure you want to delete "${agent.name}"?\n\n` + "All conversations associated with this agent will be deleted.\n" + "This action cannot be undone.");
+
+  if (!confirmed) return;
+
+  try {
+    const response = await fetch(`/agents/${agentId}`, {method: "DELETE"});
+
+    if (!response.ok){
+      throw new Error("Unable to delete agent.");
+    }
+    const index = agents.findIndex(agent => agent.id === agentId);
+    if (index !== -1){
+      agents.splice(index, 1);
+    }
+    if (activeAgentId === agentId){
+      const nextAgent = agents.find(agent => agent.chats.length > 0);
+      if (nextAgent){
+        selectChat(nextAgent.id, nextAgent.chats[0].id);
+      } else {
+        activeAgentId = null;
+        activeChatId = null;
+        document.querySelector(".chat-header h1").textContent = "AI Chatbot";
+        renderChatList();
+        renderChat();
+      }
+    } else {
+      renderChatList();
+    }
+  } catch (error){
+    console.error(error);
+    alert(error.message);
+  }
+}
 
 // =========================================
 // EDIT AN EXISTING AGENT
