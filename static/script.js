@@ -1,4 +1,3 @@
-
  // script.js
  // Frontend logic for Senior Design chatbot
 
@@ -17,8 +16,12 @@
  // Unique ID for each new chat
  let nextChatId = 1;
 
- //Trzck the agent currentlty being edited
+ // Track the agent currently being edited
  let editingAgentId = null;
+
+ // Track the chat currently being exported
+ let exportingAgentId = null;
+ let exportingChatId = null;
 
  // =========================================
  // HTML ELEMENTS
@@ -32,7 +35,7 @@
 
  const agentList = document.getElementById("agentList");
 
- //agent creation elements
+ // Agent creation elements
  const createAgentButton = document.getElementById("createAgentButton");
  const createAgentModal = document.getElementById("createAgentModal");
  const createAgentForm = document.getElementById("createAgentForm");
@@ -44,6 +47,14 @@
  const agentSystemPrompt = document.getElementById("agentSystemPrompt");
  const agentModel = document.getElementById("agentModel");
 
+ // Export Modal elements
+ const exportChatModal = document.getElementById("exportChatModal");
+ const exportChatForm = document.getElementById("exportChatForm");
+ const exportFormatSelect = document.getElementById("exportFormatSelect");
+ const closeExportModal = document.getElementById("closeExportModal");
+ const cancelExportButton = document.getElementById("cancelExportButton");
+ const confirmExportButton = document.getElementById("confirmExportButton");
+ const exportModalTitle = document.getElementById("exportModalTitle");
 
 
  // =========================================
@@ -181,25 +192,24 @@
 
     agentHeader.appendChild(agentTitle);
 
+    // Create edit button for every agent
+    const editAgentButton = document.createElement("button");
 
-// Create edit button for every agent
-const editAgentButton = document.createElement("button");
+    editAgentButton.type = "button";
+    editAgentButton.className = "add-chat-button";
+    editAgentButton.textContent = "✎";
+    editAgentButton.title = "Edit agent";
+    editAgentButton.setAttribute(
+      "aria-label",
+      `Edit ${agent.name}`
+    );
 
-editAgentButton.type = "button";
-editAgentButton.className = "add-chat-button";
-editAgentButton.textContent = "✎";
-editAgentButton.title = "Edit agent";
-editAgentButton.setAttribute(
-  "aria-label",
-  `Edit ${agent.name}`
-);
+    editAgentButton.addEventListener("click", () => {
+      editAgent(agent.id);
+    });
 
-editAgentButton.addEventListener("click", () => {
-  editAgent(agent.id);
-});
-
-agentHeader.appendChild(editAgentButton);
-agentHeader.appendChild(addChatButton);
+    agentHeader.appendChild(editAgentButton);
+    agentHeader.appendChild(addChatButton);
 
     // Create container for agent chats
     const agentChats = document.createElement("div");
@@ -209,8 +219,8 @@ agentHeader.appendChild(addChatButton);
     agent.chats.forEach(chat => {
       const chatRow = document.createElement("div");
       chatRow.className = "chat-row";
-      const button = document.createElement("button");
 
+      const button = document.createElement("button");
       button.type = "button";
       button.className = "chat-item";
       button.textContent = chat.name;
@@ -228,25 +238,42 @@ agentHeader.appendChild(addChatButton);
         selectChat(agent.id, chat.id);
       });
 
+      // Create export chat button
+      const exportChatButton = document.createElement("button");
+      exportChatButton.type = "button";
+      exportChatButton.className = "export-chat-button";
+      exportChatButton.textContent = "💾";
+      exportChatButton.title = "Save / Export chat";
+      exportChatButton.setAttribute(
+        "aria-label",
+        `Export ${chat.name}`
+      );
+      exportChatButton.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openExportModal(agent.id, chat.id);
+      });
+
       // Create delete chat button
       const deleteChatButton = document.createElement("button");
-
       deleteChatButton.type = "button";
       deleteChatButton.className = "delete-chat-button";
       deleteChatButton.textContent = "x";
       deleteChatButton.title = "Delete chat";
-
       deleteChatButton.setAttribute(
         "aria-label",
         `Delete ${chat.name}`
       );
-      deleteChatButton.addEventListener("click", () => {
+      deleteChatButton.addEventListener("click", (e) => {
+        e.stopPropagation();
         deleteChat(agent.id, chat.id);
       });
-      //add the buttons
+
+      // Add buttons to chat row
       chatRow.appendChild(button);
+      chatRow.appendChild(exportChatButton);
       chatRow.appendChild(deleteChatButton);
-      //add complete row to the agent
+
+      // Add complete row to agent chats
       agentChats.appendChild(chatRow);
     });
 
@@ -309,9 +336,12 @@ agentHeader.appendChild(addChatButton);
    // Update the interface
    userInput.focus();
  }
+
+
 // =========================================
 // DELETE AN EXISTING CHAT
 // =========================================
+
 function deleteChat(agentId, chatId){
   const agent = agents.find(agent => agent.id === agentId);
   if (!agent) return;
@@ -335,23 +365,22 @@ function deleteChat(agentId, chatId){
 }
 
 
-
-
 // =========================================
 // EDIT AN EXISTING AGENT
 // =========================================
+
 function editAgent(agentId){
   const agent = agents.find(agent => agent.id === agentId);
   if(!agent) return;
   editingAgentId = agentId;
 
-  //populate form with exisining configuration
+  // Populate form with existing configuration
   agentName.value = agent.name;
   agentDescription.value = agent.description;
   agentSystemPrompt.value = agent.system_prompt;
   agentModel.value = agent.model;
 
-  //update modal title
+  // Update modal title
   createAgentModal.querySelector("h2").textContent = "Edit Agent";
   createAgentForm.querySelector('button[type="submit"]').textContent = "Save Changes";
   createAgentModal.showModal();
@@ -383,7 +412,7 @@ cancelAgentButton.addEventListener("click", () => {
 
 
 // =========================================
-// CREATE A NEW AGENT
+// CREATE / UPDATE AGENT
 // =========================================
 
 createAgentForm.addEventListener("submit", async (event) => {
@@ -413,7 +442,6 @@ createAgentForm.addEventListener("submit", async (event) => {
   try {
 
     // Send agent configuration to Flask
-    //determine whether to create or update an agent
     const isEditing = editingAgentId !== null;
     const targetAgentId = editingAgentId;
     const endpoint = isEditing ? `/agents/${targetAgentId}`: "/agents";
@@ -436,64 +464,64 @@ createAgentForm.addEventListener("submit", async (event) => {
 
     if (isEditing) {
 
-  // Find existing agent
-  const agent = agents.find(
-    agent => agent.id === targetAgentId
-  );
-
-  if (agent) {
-
-    // Update agent configuration
-    agent.name = data.name;
-    agent.description = data.description;
-    agent.system_prompt = data.system_prompt;
-    agent.model = data.model;
-
-    // Update system prompt in existing conversations
-    agent.chats.forEach(chat => {
-
-      chat.messages = chat.messages.filter(
-        message => message.role !== "system"
+      // Find existing agent
+      const agent = agents.find(
+        agent => agent.id === targetAgentId
       );
 
-      chat.messages.unshift({
-        role: "system",
-        content: agent.system_prompt
-      });
-    });
+      if (agent) {
 
-    // Update header if editing the active agent
-    if (agent.id === activeAgentId) {
+        // Update agent configuration
+        agent.name = data.name;
+        agent.description = data.description;
+        agent.system_prompt = data.system_prompt;
+        agent.model = data.model;
 
-      modelSelect.value = agent.model;
+        // Update system prompt in existing conversations
+        agent.chats.forEach(chat => {
 
-      document.querySelector(
-        ".chat-header h1"
-      ).textContent = agent.name;
+          chat.messages = chat.messages.filter(
+            message => message.role !== "system"
+          );
+
+          chat.messages.unshift({
+            role: "system",
+            content: agent.system_prompt
+          });
+        });
+
+        // Update header if editing the active agent
+        if (agent.id === activeAgentId) {
+
+          modelSelect.value = agent.model;
+
+          document.querySelector(
+            ".chat-header h1"
+          ).textContent = agent.name;
+        }
+
+        renderChatList();
+        renderChat();
+      }
+
+    } else {
+
+      // Create a new agent
+      const newAgent = {
+        ...data,
+        chats: []
+      };
+
+      agents.push(newAgent);
+
+      createNewChat(newAgent.id);
     }
 
-    renderChatList();
-    renderChat();
-  }
+    // Close and reset form
+    createAgentModal.close();
+    createAgentForm.reset();
 
-} else {
-
-  // Create a new agent
-  const newAgent = {
-    ...data,
-    chats: []
-  };
-
-  agents.push(newAgent);
-
-  createNewChat(newAgent.id);
-}
-
-// Close and reset form
-createAgentModal.close();
-createAgentForm.reset();
-
-editingAgentId = null;
+    editingAgentId = null;
 
   } catch (error) {
 
@@ -503,6 +531,105 @@ editingAgentId = null;
   } finally {
 
     saveButton.disabled = false;
+  }
+});
+
+
+// =========================================
+// EXPORT CHAT MODAL HANDLERS
+// =========================================
+
+function openExportModal(agentId, chatId) {
+  const agent = agents.find(a => a.id === agentId);
+  const chat = agent?.chats.find(c => c.id === chatId);
+
+  if (!agent || !chat) {
+    alert("Chat not found.");
+    return;
+  }
+
+  const visibleMessages = chat.messages.filter(msg => msg.role !== "system");
+  if (visibleMessages.length === 0) {
+    alert("Chat is empty. Send a message before saving.");
+    return;
+  }
+
+  exportingAgentId = agentId;
+  exportingChatId = chatId;
+
+  if (exportModalTitle) {
+    exportModalTitle.textContent = `Save / Export ${chat.name}`;
+  }
+
+  exportChatModal.showModal();
+}
+
+closeExportModal?.addEventListener("click", () => {
+  exportChatModal.close();
+});
+
+cancelExportButton?.addEventListener("click", () => {
+  exportChatModal.close();
+});
+
+exportChatForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  const agent = agents.find(a => a.id === exportingAgentId);
+  const chat = agent?.chats.find(c => c.id === exportingChatId);
+
+  if (!agent || !chat) {
+    alert("Chat not found.");
+    exportChatModal.close();
+    return;
+  }
+
+  const format = exportFormatSelect ? exportFormatSelect.value : "txt";
+
+  confirmExportButton.disabled = true;
+  confirmExportButton.textContent = "Exporting...";
+
+  try {
+    const response = await fetch("/export_chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        title: chat.name,
+        agent_name: agent.name,
+        messages: chat.messages,
+        format: format
+      })
+    });
+
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      throw new Error(errData.error || "Failed to export chat.");
+    }
+
+    const blob = await response.blob();
+    const downloadUrl = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = downloadUrl;
+
+    const safeTitle = (chat.name || "chat").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const safeAgent = (agent.name || "agent").replace(/[^a-zA-Z0-9_-]/g, "_");
+    a.download = `${safeAgent}_${safeTitle}.${format}`;
+
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(downloadUrl);
+
+    exportChatModal.close();
+
+  } catch (error) {
+    console.error(error);
+    alert(`Export failed: ${error.message}`);
+  } finally {
+    confirmExportButton.disabled = false;
+    confirmExportButton.textContent = "Export Chat";
   }
 });
 
@@ -550,7 +677,7 @@ async function loadAgents() {
 
     if(agents.length > 0 && activeAgentId === null){
       const firstAgent = agents[0];
-      selectChat(firstAgent.id, firstAgent.chats[0].id)
+      selectChat(firstAgent.id, firstAgent.chats[0].id);
     } else {
       renderChatList();
       renderChat();
@@ -563,13 +690,12 @@ async function loadAgents() {
   }
 }
 
+
  // =========================================
  // SEND MESSAGES TO PYTHON BACKEND
  // =========================================
 
  async function fetchBotReply(messages, model) {
-
-  
 
   const response = await fetch("/chat", {
     method: "POST",
@@ -646,7 +772,7 @@ async function loadAgents() {
      chat.messages.pop();
 
      // Display an error message
-     alert("Error: Unable to contact the chatbot")
+     alert("Error: Unable to contact the chatbot");
 
    } finally {
 
@@ -684,4 +810,4 @@ modelSelect.addEventListener("change", () => {
  renderChatList();
  renderChat();
  createAgentButton.disabled = true;
- loadAgents().finally(() =>{ createAgentButton.disabled = false;});
+ loadAgents().finally(() => { createAgentButton.disabled = false; });

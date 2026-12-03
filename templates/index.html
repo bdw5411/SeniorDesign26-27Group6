@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -165,6 +164,7 @@
     </main>
 
   </div>
+
 <!-- ===================================== -->
 <!-- CREATE AGENT MODAL -->
 <!-- ===================================== -->
@@ -251,6 +251,63 @@
         class="save-agent-button"
       >
         Create Agent
+      </button>
+
+    </div>
+
+  </form>
+
+</dialog>
+
+<!-- ===================================== -->
+<!-- EXPORT CHAT MODAL -->
+<!-- ===================================== -->
+<dialog id="exportChatModal" class="agent-modal">
+
+  <div class="modal-header">
+    <h2 id="exportModalTitle">Save / Export Chat</h2>
+
+    <button
+      type="button"
+      id="closeExportModal"
+      class="close-modal-button"
+      aria-label="Close export dialog"
+    >
+      &times;
+    </button>
+  </div>
+
+  <form id="exportChatForm">
+
+    <div class="agent-form-group">
+      <label for="exportFormatSelect">Select File Format</label>
+
+      <select id="exportFormatSelect">
+        <option value="txt">TXT (.txt)</option>
+        <option value="pdf">PDF (.pdf)</option>
+        <option value="md">Markdown (.md)</option>
+        <option value="json">JSON (.json)</option>
+        <option value="html">HTML (.html)</option>
+      </select>
+    </div>
+
+    <!-- Form Buttons -->
+    <div class="modal-actions">
+
+      <button
+        type="button"
+        id="cancelExportButton"
+        class="cancel-agent-button"
+      >
+        Cancel
+      </button>
+
+      <button
+        type="submit"
+        id="confirmExportButton"
+        class="save-agent-button"
+      >
+        Export Chat
       </button>
 
     </div>
