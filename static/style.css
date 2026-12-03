@@ -684,3 +684,37 @@ body {
   opacity: 0.6;
   cursor: not-allowed;
 }
+/*chat row containing the chat and delete buttons */
+.chat-row{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+/* Allow the chat button to fill the available space */
+.chat-row .chat-item{
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+/* Delete chat button */
+.delete-chat-button {
+    background: transparent;
+    border: none;
+    color: #64748b;
+    font-size: 20px;
+    cursor: pointer;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Highlight delete button when hovering */
+.delete-chat-button:hover {
+    background-color: #fee2e2;
+    color: #dc2626;
+}

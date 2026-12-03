@@ -207,7 +207,8 @@ agentHeader.appendChild(addChatButton);
 
     // Display each chat belonging to this agent
     agent.chats.forEach(chat => {
-
+      const chatRow = document.createElement("div");
+      chatRow.className = "chat-row";
       const button = document.createElement("button");
 
       button.type = "button";
@@ -227,7 +228,26 @@ agentHeader.appendChild(addChatButton);
         selectChat(agent.id, chat.id);
       });
 
-      agentChats.appendChild(button);
+      // Create delete chat button
+      const deleteChatButton = document.createElement("button");
+
+      deleteChatButton.type = "button";
+      deleteChatButton.className = "delete-chat-button";
+      deleteChatButton.textContent = "x";
+      deleteChatButton.title = "Delete chat";
+
+      deleteChatButton.setAttribute(
+        "aria-label",
+        `Delete ${chat.name}`
+      );
+      deleteChatButton.addEventListener("click", () => {
+        deleteChat(agent.id, chat.id);
+      });
+      //add the buttons
+      chatRow.appendChild(button);
+      chatRow.appendChild(deleteChatButton);
+      //add complete row to the agent
+      agentChats.appendChild(chatRow);
     });
 
     agentGroup.appendChild(agentHeader);
@@ -289,7 +309,35 @@ agentHeader.appendChild(addChatButton);
    // Update the interface
    userInput.focus();
  }
-  // =========================================
+// =========================================
+// DELETE AN EXISTING CHAT
+// =========================================
+function deleteChat(agentId, chatId){
+  const agent = agents.find(agent => agent.id === agentId);
+  if (!agent) return;
+  const chatIndex = agent.chats.findIndex(chat => chat.id === chatId);
+  if (chatIndex === -1) return;
+  const confirmed = confirm("Are you sure you want to delete this chat? " + "This action cannot be undone");
+
+  if(!confirmed) return;
+  agent.chats.splice(chatIndex, 1);
+  if (activeAgentId === agentId && activeChatId === chatId){
+    if (agent.chats.length > 0){
+      selectChat(agent.id, agent.chats[0].id);
+    } else {
+      activeChatId = null;
+      renderChatList();
+      renderChat();
+    } 
+  } else {
+    renderChatList();
+  }
+}
+
+
+
+
+// =========================================
 // EDIT AN EXISTING AGENT
 // =========================================
 function editAgent(agentId){
