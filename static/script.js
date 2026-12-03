@@ -6,37 +6,16 @@
  // AGENT AND CHAT DATA
  // =========================================
 
- // Default system message for each conversation
- const systemMessage = {
-   role: "system",
-   content: "You are a helpful AI assistant."
- };
+ // store agents retrieved from the backend
+ const agents = [];
 
- // Store agents and their conversations
- const agents = [
-   {
-     id: 1,
-     name: "Agent 1",
-     description: "Default AI assistant",
-     system_prompt: systemMessage.content,
-     model: "openai/gpt-oss-120b",
-     chats: [
-       {
-         id: 1,
-         name: "Chat 1",
-         messages: [{ ...systemMessage }],
-         isLoading: false
-       }
-     ]
-   }
- ];
 
  // Track the currently selected agent and chat
- let activeAgentId = 1;
- let activeChatId = 1;
+ let activeAgentId = null;
+ let activeChatId = null;
 
  // Unique ID for each new chat
- let nextChatId = 2;
+ let nextChatId = 1;
 
  //Trzck the agent currentlty being edited
  let editingAgentId = null;
@@ -202,26 +181,24 @@
 
     agentHeader.appendChild(agentTitle);
 
-// Create edit button for custom agents
-if (agent.id !== 1) {
-  const editAgentButton = document.createElement("button");
 
-  editAgentButton.type = "button";
-  editAgentButton.className = "add-chat-button";
-  editAgentButton.textContent = "✎";
-  editAgentButton.title = "Edit agent";
-  editAgentButton.setAttribute(
-    "aria-label",
-    `Edit ${agent.name}`
-  );
+// Create edit button for every agent
+const editAgentButton = document.createElement("button");
 
-  editAgentButton.addEventListener("click", () => {
-    editAgent(agent.id);
-  });
+editAgentButton.type = "button";
+editAgentButton.className = "add-chat-button";
+editAgentButton.textContent = "✎";
+editAgentButton.title = "Edit agent";
+editAgentButton.setAttribute(
+  "aria-label",
+  `Edit ${agent.name}`
+);
 
-  agentHeader.appendChild(editAgentButton);
-}
+editAgentButton.addEventListener("click", () => {
+  editAgent(agent.id);
+});
 
+agentHeader.appendChild(editAgentButton);
 agentHeader.appendChild(addChatButton);
 
     // Create container for agent chats
@@ -265,8 +242,8 @@ agentHeader.appendChild(addChatButton);
  // SELECT AN EXISTING CHAT
  // =========================================
 
- function selectChat(agentID, chatId) {
-   const agent = agent.find(agent => agent.id === agentId);
+ function selectChat(agentId, chatId) {
+   const agent = agents.find(agent => agent.id === agentId);
    const selectedChat = agent?.chats.find(chat => chat.id === chatId);
    if (!selectedChat) return;
    activeAgentId = agentId;
@@ -303,9 +280,11 @@ agentHeader.appendChild(addChatButton);
 
    // Add conversation to the agent
    agent.chats.push(newChat);
+   console.log("New chat created: ", newChat);
+   console.log("Agent chats: ", agent.chats);
 
    // Automatically switch to the new chat
-   activeChatId = (agent.id, newChat.id);
+   selectChat(agent.id, newChat.id);
 
    // Update the interface
    userInput.focus();
@@ -521,7 +500,13 @@ async function loadAgents() {
       });
     });
 
-    renderChatList();
+    if(agents.length > 0 && activeAgentId === null){
+      const firstAgent = agents[0];
+      selectChat(firstAgent.id, firstAgent.chats[0].id)
+    } else {
+      renderChatList();
+      renderChat();
+    }
 
   } catch (error) {
 
@@ -650,4 +635,5 @@ modelSelect.addEventListener("change", () => {
 
  renderChatList();
  renderChat();
- loadAgents();
+ createAgentButton.disabled = true;
+ loadAgents().finally(() =>{ createAgentButton.disabled = false;});

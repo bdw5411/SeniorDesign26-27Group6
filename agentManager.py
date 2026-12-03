@@ -3,6 +3,15 @@ from agent import Agent
 class AgentManager:
     def __init__(self):
         self.agents = {}
+        self.create_agent(
+            name = "Agent 1",
+            description = "Default AI assistant",
+            system_prompt = "You are a helpful AI assistant",
+            model = "openai/gpt-oss-120b"
+        )    
+
+
+
     def create_agent(self, name, description, system_prompt, model = "openai/gpt-oss-120b"):
         agent = Agent(name, description, system_prompt, model)
         self.agents[agent.id] = agent
