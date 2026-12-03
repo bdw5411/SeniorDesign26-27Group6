@@ -2,6 +2,7 @@ from flask import Flask, request, jsonify, render_template, send_file
 from groq import Groq
 from pathlib import Path
 from agentManager import AgentManager
+from agentWorkflow import run_agent_workflow
 import io
 import json
 import html
@@ -132,15 +133,12 @@ def chat():
 
     try:
         if model == "openai/gpt-oss-120b":
-            completion = client.chat.completions.create(
-                model=model,
-                messages=messages,
-                temperature=1,
-                max_completion_tokens=2048,
-                top_p=1,
-                reasoning_effort="medium",
-                stream=False
+            ai_response = run_agent_workflow(
+                client = client,
+                model = model,
+                messages = messages
             )
+            
         else:
             completion = client.chat.completions.create(
                 model=model,
@@ -151,7 +149,7 @@ def chat():
                 stream=False
             )
 
-        ai_response = completion.choices[0].message.content
+            ai_response = completion.choices[0].message.content
 
         if not ai_response:
             return jsonify({
