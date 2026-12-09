@@ -10,7 +10,7 @@ venv/
 # Testing
 node_modules/
 test-results/
-
+.pytest_cache
 
 # Environment variables
 .env

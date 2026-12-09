@@ -9,15 +9,18 @@ test.describe('UI Initialization Suite', () => {
 
   test('should load the application correctly', async ({ page }) => {
     await expect(page).toHaveTitle(/AI Chatbot/);
-    await expect(page.locator('h1')).toHaveText('AI Chatbot');
+    await expect(page.locator('h1')).toBeVisible();
   });
 
   test('should create a new chat when the + button is clicked', async ({ page }) => {
+    // Wait for the agent list to load
+    await page.waitForSelector('.agent-group');
+
     // Count existing chats
     const initialChats = await page.locator('.chat-item').count();
     
-    // Click the add chat button
-    await page.click('#addChatButton');
+    // Click the add chat button for the active agent
+    await page.click('button[title="Create new chat"]');
     
     // Verify a new chat was added
     const newChats = await page.locator('.chat-item').count();

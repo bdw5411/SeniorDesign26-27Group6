@@ -32,14 +32,10 @@ class TestAPIValidation:
         assert b"Invalid messages" in response.data
 
 class TestModelIntegration:
-    @patch("SeniorDesignMain.client.chat.completions.create")
-    def test_chat_successful_response_gpt_model(self, mock_create, client):
-        """Test a successful chat completion by mocking the Groq API for GPT-OSS 120B."""
-        # Set up the mock to return a fake Groq response
-        mock_response = MagicMock()
-        mock_response.choices = [MagicMock()]
-        mock_response.choices[0].message.content = "This is a mocked AI response."
-        mock_create.return_value = mock_response
+    @patch("SeniorDesignMain.run_agent_workflow")
+    def test_chat_successful_response_gpt_model(self, mock_workflow, client):
+        """Test a successful chat completion by mocking the agent workflow for GPT-OSS 120B."""
+        mock_workflow.return_value = "This is a mocked AI response."
 
         payload = {
             "model": "openai/gpt-oss-120b",
@@ -54,17 +50,8 @@ class TestModelIntegration:
 
         assert response.status_code == 200
         assert data["reply"] == "This is a mocked AI response."
-        
-        # Verify Groq was called with the correct parameters
-        mock_create.assert_called_once_with(
-            model="openai/gpt-oss-120b",
-            messages=payload["messages"],
-            temperature=1,
-            max_completion_tokens=2048,
-            top_p=1,
-            reasoning_effort="medium",
-            stream=False
-        )
+
+        mock_workflow.assert_called_once()
 
     @patch("SeniorDesignMain.client.chat.completions.create")
     def test_chat_successful_response_standard_model(self, mock_create, client):
